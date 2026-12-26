@@ -2,23 +2,28 @@
    Testas i tester/lagring.test.js
 
    data = {
-     version: 1,
+     version: 2,
      spelare: [{ id, namn, borttagen }],
      spel: [{
-       id, typ: 'fysiskt', status: 'pagaende' | 'avslutat',
+       id, typ: 'fysiskt' | 'loggat', status: 'pagaende' | 'avslutat',
        startat, avslutat, datum,        // datum = 'ÅÅÅÅ-MM-DD', sätts när spelet avslutas
        planerat: tal eller null,
        spelare: [spelar-id],
        omgangar: [{ id, poang: { spelarId: heltal } }],
        utkast: { spelarId: heltal },    // omgången som matas in just nu
        lage: 'mata' | 'mellan',
-       visas: true/false                // om ställningen är framme
+       visas: true/false,               // om ställningen är framme
+       go: tal,                         // antal GO i omgången, för GO-räknaren
+       anteckning: text,
+       totaler: { spelarId: heltal } eller null,  // loggat spel där bara totalen är känd
+       antalOmgangar: tal eller null    // används bara ihop med totaler
      }]
-   } */
+   }
+   Version 1 (etapp 1) saknade de fyra sista fälten. uppgradera() lägger till dem. */
 (function (rot) {
   'use strict';
 
-  const VERSION = 1;
+  const VERSION = 2;
   const MARKE = 'marklunds-go';
 
   function tomData() {
@@ -29,12 +34,26 @@
   const arId = (x) => typeof x === 'string' && /^[a-z0-9-]{1,60}$/.test(x);
   const arPoang = (x) => Number.isInteger(x) && Math.abs(x) <= 9999;
 
+  const arTotal = (x) => Number.isInteger(x) && Math.abs(x) <= 99999;
+
   function krav(villkor, text) {
     if (!villkor) throw new Error(text);
   }
 
-  /** Kastar ett fel om något är trasigt. Lämnar annars tillbaka data. */
-  function kontrollera(data) {
+  /** Gör om uppgifter från äldre versioner, utan att ändra några poäng. */
+  function uppgradera(data) {
+    if (!arObjekt(data) || data.version !== 1 || !Array.isArray(data.spel)) return data;
+    return {
+      ...data,
+      version: 2,
+      spel: data.spel.map((g) => (arObjekt(g)
+        ? { ...g, go: 0, anteckning: '', totaler: null, antalOmgangar: null } : g)),
+    };
+  }
+
+  /** Uppgraderar vid behov. Kastar ett fel om något är trasigt. Lämnar annars tillbaka data. */
+  function kontrollera(inkommet) {
+    const data = uppgradera(inkommet);
     krav(arObjekt(data), 'Filen har fel innehåll.');
     krav(data.version === VERSION, 'Filen kommer från en annan version av appen.');
     krav(Array.isArray(data.spelare) && Array.isArray(data.spel), 'Filen är inte hel.');
@@ -64,9 +83,16 @@
         krav(g.spelare.every((id) => arPoang(o.poang[id])), fel);
       });
       krav(Object.values(g.utkast).every(arPoang), fel);
+      krav(Number.isInteger(g.go) && g.go >= 0, fel);
+      krav(typeof g.anteckning === 'string', fel);
+      krav(g.antalOmgangar === null || (Number.isInteger(g.antalOmgangar) && g.antalOmgangar > 0), fel);
+      if (g.totaler !== null) {
+        krav(arObjekt(g.totaler) && g.spelare.every((id) => arTotal(g.totaler[id])), fel);
+        krav(g.status === 'avslutat' && g.omgangar.length === 0, fel);
+      }
       if (g.status === 'avslutat') {
         krav(/^\d{4}-\d{2}-\d{2}$/.test(g.datum) && Number.isFinite(Date.parse(g.datum)), fel);
-        krav(g.omgangar.length > 0, fel);
+        krav(g.omgangar.length > 0 || g.totaler !== null, fel);
       } else {
         krav(g.lage === 'mata' || g.lage === 'mellan', fel);
       }

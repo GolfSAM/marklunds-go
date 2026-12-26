@@ -7,12 +7,12 @@ Reglerna och alla etapper står i `PROMPT.md`.
 
 | Etapp | Läge |
 |---|---|
-| 1. Mata in, summera och spara | **Byggd och publicerad. Väntar på familjens test på mobilen och godkännande.** |
-| 2. Maratontabell och extra funktioner | Inte börjad |
+| 1. Mata in, summera och spara | Klar och godkänd |
+| 2. Maratontabell och extra funktioner | **Byggd och publicerad. Väntar på test och godkännande.** |
 | 3. Dela mellan mobiler | Inte börjad |
 | 4. Spela i mobilen | Inte börjad |
 
-**Nästa steg:** familjen provar etapp 1 på mobilen. Börja inte på etapp 2 innan etapp 1 är godkänd.
+**Nästa steg:** familjen provar etapp 2 på mobilen. Börja inte på etapp 3 (dela mellan mobiler) innan etapp 2 är godkänd.
 
 ## Var ligger appen?
 
@@ -30,6 +30,14 @@ Appen uppdateras av sig själv någon minut efter att en ändring har skickats t
 2. Efter varje omgång skriver protokollföraren in en totalpoäng per spelare.
 3. Tryck på **Spara omgången**. Poängen är hemliga tills någon väljer **Visa ställningen**.
 4. **Avsluta spelet** visar resultatet från sista plats till vinnaren. Sedan finns spelet i historiken.
+
+Dessutom finns:
+
+- **Maratontabell:** alla avslutade spel ihopräknade, per år eller för alla tider, och rekord. Pågående spel räknas aldrig med.
+- **GO-räknare:** öppnas från omgången. Visar hur många brickor var och en ska ha, hur många som är kvar i högen och när sista rundan börjar. Frivillig.
+- **Logga ett tidigare spel:** ligger under Historik. Skriv poäng per omgång eller bara totalen.
+
+Så räknas snittet: poäng delat med antal omgångar. Loggade spel där ingen vet antalet omgångar räknas med i totalen men inte i snittet. Delad vinst räknas som en vinst för var och en.
 
 ## Bra att veta om det som sparas
 
@@ -67,7 +75,7 @@ python3 -m http.server 8123 --bind 127.0.0.1
 - Vanlig HTML, CSS och JavaScript. Inget byggsteg och inga paket.
 - Kör testerna med `node --test` i den här mappen. Alla ska bli gröna.
 - Formen på det som sparas beskrivs överst i `lagring.js`. Ändras den måste `VERSION` höjas och gamla uppgifter räknas om, så att ingen historik går förlorad.
-- Varje spel har fältet `typ`, som nu alltid är `fysiskt`. Digitala spel kan få en egen typ i etapp 4.
+- Varje spel har fältet `typ`, som är `fysiskt` eller `loggat`. Digitala spel kan få en egen typ i etapp 4.
 - En borttagen spelare tas aldrig bort ur uppgifterna utan märks med `borttagen`, eftersom gamla spel pekar på den.
 - Ett pågående spel får aldrig avslöja poäng någonstans, inte heller i maratontabellen.
 - Läggs en ny fil till i appen ska den också in i listan i `sw.js`.

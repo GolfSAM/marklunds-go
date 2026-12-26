@@ -157,6 +157,7 @@
       lank('Nytt spel', '#/nytt', pagar.length ? '' : 'stor'),
       el('nav', { class: 'meny' },
         menyrad('Spelare', '#/spelare', aktiva().length),
+        menyrad('Maratontabell', '#/maraton', null),
         menyrad('Historik', '#/historik', klara),
         menyrad('Säkerhetskopia', '#/kopia', null)),
     ];
@@ -249,6 +250,21 @@
 
   /* ---------- Nytt spel ---------- */
 
+  /** Lista där man kryssar i vilka som är med. */
+  function spelarval(finns, valda, andra) {
+    return el('ul', { class: 'lista' }, finns.map((s) => {
+      const med = valda.includes(s.id);
+      return el('li', {}, el('button', {
+        type: 'button', class: 'rad', 'aria-pressed': String(med),
+        onclick: () => {
+          if (!med && valda.length >= Rakna.MAX_SPELARE) return besked('Högst 8 spelare kan vara med.');
+          andra(s.id, !med);
+          visa(true);
+        },
+      }, bricka(s.namn), el('strong', { class: 'mitt' }, s.namn), el('span', { class: 'kryss', 'aria-hidden': 'true' }, med ? '✓' : '')));
+    }));
+  }
+
   function nyttspelsida() {
     if (!nyttSpel) {
       const senaste = data.spel[data.spel.length - 1];
@@ -260,18 +276,7 @@
     const valj = (n) => () => { nyttSpel.planerat = n; visa(true); };
     return sida('Nytt spel', '#/',
       el('h2', {}, 'Vilka är med?'),
-      el('ul', { class: 'lista' }, finns.map((s) => {
-        const med = nyttSpel.valda.has(s.id);
-        return el('li', {}, el('button', {
-          type: 'button', class: 'rad', 'aria-pressed': String(med),
-          onclick: () => {
-            if (med) nyttSpel.valda.delete(s.id);
-            else if (valda.length >= Rakna.MAX_SPELARE) return besked('Högst 8 spelare kan vara med.');
-            else nyttSpel.valda.add(s.id);
-            visa(true);
-          },
-        }, bricka(s.namn), el('strong', { class: 'mitt' }, s.namn), el('span', { class: 'kryss', 'aria-hidden': 'true' }, med ? '✓' : '')));
-      })),
+      spelarval(finns, valda, (id, med) => { if (med) nyttSpel.valda.add(id); else nyttSpel.valda.delete(id); }),
       namnfalt((id) => { if (valda.length < Rakna.MAX_SPELARE) nyttSpel.valda.add(id); }),
       el('h2', {}, 'Hur många omgångar?'),
       el('p', { class: 'svag liten' }, 'Det är bara en plan. Ni kan sluta tidigare eller spela fler.'),
@@ -289,6 +294,7 @@
           startat: new Date().toISOString(), avslutat: null, datum: null,
           planerat: nyttSpel.planerat, spelare: valda,
           omgangar: [], utkast: {}, lage: 'mata', visas: false,
+          go: 0, anteckning: '', totaler: null, antalOmgangar: null,
         };
         data.spel.push(g);
         nyttSpel = null;
@@ -329,12 +335,14 @@
           if (!Rakna.allaKlara(g)) return;
           g.omgangar.push({ id: nyttId(), poang: g.utkast });
           g.utkast = {};
+          g.go = 0;
           g.lage = 'mellan';
           g.visas = false;
           spara();
           visa();
         }, 'stor', { disabled: !klar }),
-        klar ? null : el('p', { class: 'svag liten' }, 'Knappen går att trycka på när alla är klara.'));
+        klar ? null : el('p', { class: 'svag liten' }, 'Knappen går att trycka på när alla är klara.'),
+        lank(g.go ? 'Fortsätt med GO-räknaren' : 'Öppna GO-räknaren', '#/go/' + id));
     } else {
       const nasta = knapp(planKlar ? 'Spela en omgång till' : 'Starta omgång ' + (g.omgangar.length + 1), () => {
         g.lage = 'mata';
@@ -419,7 +427,7 @@
 
   /* ---------- Skriva poäng ---------- */
 
-  function knappsats({ sid, under, tillbaka, varde, knapptext, klar }) {
+  function knappsats({ sid, under, tillbaka, varde, knapptext, klar, langd = 4, tomtext = 'Skriv poängen för omgången' }) {
     let minus = varde < 0;
     let siffror = Number.isInteger(varde) ? String(Math.abs(varde)) : '';
     let orord = true; // första siffran ersätter en gammal poäng
@@ -431,14 +439,14 @@
     function rita() {
       const tom = !siffror && !minus;
       ruta.className = 'siffra' + (tom ? ' tom' : '');
-      ruta.textContent = tom ? 'Skriv poängen för omgången' : (minus ? '−' : '') + siffror;
+      ruta.textContent = tom ? tomtext : (minus ? '−' : '') + siffror;
       minusknapp.setAttribute('aria-pressed', String(minus));
       klarknapp.disabled = !siffror;
     }
     function tryck(t) {
       if (/^[0-9]$/.test(t)) {
         if (orord || siffror === '0') siffror = '';
-        if (siffror.length < 4) siffror += t;
+        if (siffror.length < langd) siffror += t;
       } else if (t === '-') minus = !minus;
       else if (t === 'Backspace') {
         if (siffror) siffror = siffror.slice(0, -1);
@@ -487,10 +495,31 @@
 
   /* ---------- Rätta ---------- */
 
+  /** Rättar ett loggat spel där bara totalen finns. */
+  function rattaTotal(g, hem, sid) {
+    if (!g.spelare.includes(sid)) {
+      return sida('Vems total ska ändras?', hem,
+        el('ul', { class: 'lista' }, g.spelare.map((s) => el('li', {},
+          el('a', { class: 'rad', href: '#/ratta/' + g.id + '/total/' + s },
+            bricka(namn(s)), el('strong', { class: 'mitt' }, namn(s)), el('span', { class: 'hoger' }, talText(g.totaler[s]) + ' ›'))))));
+    }
+    return knappsats({
+      sid, under: 'Total för hela spelet', tomtext: 'Skriv totalen för spelet', langd: 5,
+      tillbaka: '#/ratta/' + g.id, varde: g.totaler[sid], knapptext: 'Spara ändringen',
+      klar: (p) => {
+        g.totaler[sid] = p;
+        spara();
+        ga(hem, true);
+        besked('Ändringen är sparad.');
+      },
+    });
+  }
+
   function rattasida(id, oid, sid) {
     const g = spelMed(id);
     if (!g) return ga('#/', true);
     const hem = (g.status === 'avslutat' ? '#/historik/' : '#/spel/') + id;
+    if (g.totaler) return rattaTotal(g, hem, oid === 'total' ? sid : null);
     const nr = g.omgangar.findIndex((o) => o.id === oid);
 
     if (nr < 0) {
@@ -566,10 +595,15 @@
     return [rubrik, el('p', { class: 'svag' }, 'Från sista plats till vinnaren.'), listan, under];
   }
 
+  function harLogg() {
+    try { return localStorage.getItem(NYCKEL_LOGG) !== null; } catch (e) { return false; }
+  }
+
   function historiksida() {
     const klara = data.spel.filter((g) => g.status === 'avslutat')
       .sort((a, b) => b.datum.localeCompare(a.datum) || String(b.avslutat).localeCompare(String(a.avslutat)));
     return sida('Historik', '#/',
+      lank(harLogg() ? 'Fortsätt logga ett tidigare spel' : 'Logga ett tidigare spel', '#/logga'),
       klara.length ? null : el('p', { class: 'svag' }, 'Inga avslutade spel än. När ni avslutar ett spel hamnar det här.'),
       el('ul', { class: 'lista' }, klara.map((g) => el('li', {},
         el('a', { class: 'rad', href: '#/historik/' + g.id },
@@ -585,31 +619,268 @@
     if (!g || g.status !== 'avslutat') return ga('#/historik', true);
     return sida(vinnartext(g), '#/historik',
       el('p', { class: 'svag' }, spelDatum(g)),
+      g.anteckning ? el('p', { class: 'anteckning' }, g.anteckning) : null,
       el('ul', { class: 'lista resultat' }, resultatrader(Rakna.stallning(g))),
-      el('h2', {}, 'Alla omgångar'),
-      tabell(g),
+      g.totaler
+        ? el('p', { class: 'svag' }, 'Bara totalen är sparad' + (g.antalOmgangar ? ' (' + g.antalOmgangar + (g.antalOmgangar === 1 ? ' omgång' : ' omgångar') + ').' : '.'))
+        : [el('h2', {}, 'Alla omgångar'), tabell(g)],
       lank('Ändra poäng', '#/ratta/' + id),
-      lank('Ändra datum', '#/datum/' + id),
+      lank('Ändra datum och anteckning', '#/datum/' + id),
       knapp('Ta bort spelet', () => taBort(g), 'fara'));
   }
 
   function datumsida(id) {
     const g = spelMed(id);
     if (!g || g.status !== 'avslutat') return ga('#/historik', true);
-    const falt = el('input', { id: 'datum', type: 'date', value: g.datum, required: true });
-    return sida('Ändra datum', '#/historik/' + id,
+    const falt = el('input', { id: 'datum', type: 'date', value: g.datum, max: lokaltDatum(new Date()) });
+    const text = el('textarea', { id: 'text', rows: '3', maxlength: '500' }, g.anteckning);
+    const antalet = g.totaler ? el('input', { id: 'antalet', inputmode: 'numeric', maxlength: '3', autocomplete: 'off', value: g.antalOmgangar || '' }) : null;
+    return sida('Ändra spelet', '#/historik/' + id,
       el('form', {
         onsubmit: (e) => {
           e.preventDefault();
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(falt.value)) return besked('Välj ett datum först.');
+          if (!giltigtDatum(falt.value)) return besked('Välj vilken dag ni spelade, senast i dag.');
+          const antal = antalet ? tolkaAntal(antalet.value) : null;
+          if (antal === undefined) return besked('Antalet omgångar ska vara 1 eller mer, eller tomt.');
           g.datum = falt.value;
+          g.anteckning = text.value.trim();
+          g.antalOmgangar = antal;
           spara();
           ga('#/historik/' + id, true);
         },
       },
-      el('label', { for: 'datum' }, 'När spelades spelet?'),
-      el('p', {}, falt),
-      el('button', { class: 'knapp stor', type: 'submit' }, 'Spara datumet')));
+      el('label', { for: 'datum' }, 'När spelades spelet?'), el('p', {}, falt),
+      antalet ? [el('label', { for: 'antalet' }, 'Hur många omgångar? (frivilligt)'), el('p', {}, antalet)] : null,
+      el('label', { for: 'text' }, 'Anteckning (frivilligt)'), el('p', {}, text),
+      el('button', { class: 'knapp stor', type: 'submit' }, 'Spara')));
+  }
+
+  /* ---------- GO-räknare ---------- */
+
+  let senasteGo = 0;
+
+  function gosida(id) {
+    const g = spelMed(id);
+    if (!g || g.status !== 'pagaende' || g.lage !== 'mata') return ga('#/spel/' + id, true);
+    const l = Rakna.goLage(g.spelare.length, g.go);
+    const text = l.slut ? 'Omgången är slut! Räkna era poäng.'
+      : l.sista ? 'Sista rundan! Inga fler brickor delas ut. Nästa GO avslutar omgången.'
+        : l.kvar === 1 ? 'En utdelning kvar, sedan börjar sista rundan.'
+          : l.kvar + ' utdelningar kvar till sista rundan.';
+    hallSkarmenTand();
+    return sida('Omgång ' + (g.omgangar.length + 1), '#/spel/' + id,
+      el('div', { class: 'gotal' },
+        el('div', {}, el('strong', {}, String(l.hand)), el('span', {}, 'brickor var')),
+        el('div', {}, el('strong', {}, String(l.hog)), el('span', {}, 'kvar i högen'))),
+      el('p', { class: 'golage' + (l.sista || l.slut ? ' sista' : ''), role: 'status' }, text),
+      l.slut ? lank('Skriv poängen', '#/spel/' + id, 'stor') : el('button', {
+        type: 'button', class: 'goknapp', 'aria-label': 'GO', onclick: () => {
+          // Ett dubbeltryck ska bara räknas en gång.
+          if (Date.now() - senasteGo < 800) return;
+          senasteGo = Date.now();
+          g.go += 1;
+          spara();
+          if (navigator.vibrate) navigator.vibrate(80);
+          visa(true);
+          document.querySelector('.goknapp')?.focus({ preventScroll: true });
+        },
+      }, bricka('G'), bricka('O')),
+      l.slut ? null : el('p', { class: 'svag', style: 'text-align:center' },
+        l.sista ? 'Tryck när någon säger GO.' : 'Tryck när någon säger GO. Alla tar då en ny bricka.'),
+      g.go ? knapp('Ångra senaste GO', () => { g.go -= 1; senasteGo = 0; spara(); visa(true); }) : null);
+  }
+
+  let skarmlas = null;
+  async function hallSkarmenTand() {
+    if (skarmlas || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+    try {
+      skarmlas = await navigator.wakeLock.request('screen');
+      skarmlas.addEventListener('release', () => { skarmlas = null; });
+      if (!paGosidan()) slappSkarmen();
+    } catch (e) { skarmlas = null; }
+  }
+  function slappSkarmen() { if (skarmlas) skarmlas.release().catch(() => {}); }
+  const paGosidan = () => location.hash.startsWith('#/go/');
+  document.addEventListener('visibilitychange', () => { if (paGosidan()) hallSkarmenTand(); });
+
+  /* ---------- Maratontabell och rekord ---------- */
+
+  let maratonval = { falt: 'total', ar: null };
+
+  function maratonsida() {
+    const allaAr = Rakna.ar(data.spel);
+    if (!allaAr.includes(maratonval.ar)) maratonval.ar = null;
+    const { falt, ar } = maratonval;
+    const rader = Rakna.sorteraMaraton(Rakna.maraton(data.spel, ar), falt);
+    if (!rader.length) {
+      return sida('Maratontabell', '#/', el('p', { class: 'svag' }, 'Här samlas alla avslutade spel. Avsluta ett spel eller logga ett tidigare, så fylls tabellen på.'),
+        lank('Logga ett tidigare spel', '#/logga'));
+    }
+    const snitt = (n) => (n === null ? '–' : n.toLocaleString('sv-SE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+    const varde = (r) => (falt === 'snitt' ? snitt(r.snitt) : talText(r[falt]));
+    const antal = (n, en, flera) => n + ' ' + (n === 1 ? en : flera);
+    const valjare = el('select', { id: 'ar', onchange: () => { maratonval.ar = valjare.value || null; visa(true); } },
+      el('option', { value: '' }, 'Alla tider'),
+      allaAr.map((a) => el('option', { value: a, selected: a === ar }, a)));
+    return sida('Maratontabell', '#/',
+      el('label', { for: 'ar' }, 'Visa'), el('p', {}, valjare),
+      el('div', { class: 'val tre', role: 'group', 'aria-label': 'Sortera på' },
+        [['total', 'Total'], ['vinster', 'Vinster'], ['snitt', 'Snitt']].map(([f, t]) => el('button', {
+          type: 'button', 'aria-pressed': String(f === falt), onclick: () => { maratonval.falt = f; visa(true); },
+        }, t))),
+      el('ul', { class: 'lista resultat' }, rader.map((r) => el('li', {},
+        el('div', { class: 'rad' + (r.plats === 1 ? ' etta' : '') },
+          el('span', { class: 'plats' }, r.plats === null ? '–' : String(r.plats)),
+          el('span', { class: 'mitt' }, el('strong', {}, namn(r.id)),
+            el('span', { class: 'liten' }, 'Total ' + talText(r.total) + ' · Snitt ' + snitt(r.snitt)),
+            el('span', { class: 'liten' }, antal(r.vinster, 'vinst', 'vinster') + ' · ' + r.spel + ' spel · ' + antal(r.omgangar, 'omgång', 'omgångar'))),
+          el('span', { class: 'total' }, varde(r)))))),
+      el('p', { class: 'svag liten' }, 'Snitt är poäng per omgång. Spel där antalet omgångar är okänt räknas inte in i snittet. Delad vinst räknas som en vinst för var och en.'),
+      el('h2', {}, 'Rekord'),
+      el('div', { class: 'tabellram' }, el('table', {},
+        el('thead', {}, el('tr', {}, ['Spelare', 'Omgång', 'Spel'].map((t) => el('th', { scope: 'col' }, t)))),
+        el('tbody', {}, rader.map((r) => el('tr', {}, el('th', { scope: 'row', class: 'bryt' }, namn(r.id)),
+          el('td', {}, r.bastaOmgang === null ? '–' : talText(r.bastaOmgang)), el('td', {}, talText(r.bastaSpel))))))),
+      el('p', { class: 'svag liten' }, 'Bästa omgången och högsta totalen i ett spel.'));
+  }
+
+  /* ---------- Logga ett tidigare spel ---------- */
+
+  const NYCKEL_LOGG = 'marklunds-go-logg';
+  let logg = null; // det som är ifyllt men inte sparat än
+
+  function hamtaLogg() {
+    if (logg) return logg;
+    logg = { datum: '', spelare: [], satt: 'omgangar', omgangar: [{}], totaler: {}, antal: '', anteckning: '' };
+    try {
+      const l = JSON.parse(localStorage.getItem(NYCKEL_LOGG));
+      if (l && Array.isArray(l.spelare) && Array.isArray(l.omgangar) && l.omgangar.length && l.totaler) logg = { ...logg, ...l };
+    } catch (e) { /* börja om med ett tomt formulär */ }
+    logg.spelare = logg.spelare.filter((id) => spelareMed(id));
+    return logg;
+  }
+  function sparaLogg() {
+    try { localStorage.setItem(NYCKEL_LOGG, JSON.stringify(logg)); } catch (e) { /* bara ett utkast */ }
+  }
+  function tomLogg() {
+    logg = null;
+    try { localStorage.removeItem(NYCKEL_LOGG); } catch (e) { /* bara ett utkast */ }
+  }
+
+  function loggsida() {
+    const l = hamtaLogg();
+    const finns = data.spelare.filter((s) => !s.borttagen || l.spelare.includes(s.id));
+    l.spelare = finns.filter((s) => l.spelare.includes(s.id)).map((s) => s.id);
+    const harAlla = (p) => l.spelare.every((id) => Number.isInteger(p[id]));
+    const falt = (id, nyckel, extra) => {
+      const f = el(extra.tagg || 'input', { id, ...extra, tagg: null, oninput: () => { l[nyckel] = f.value; sparaLogg(); } });
+      f.value = l[nyckel];
+      return f;
+    };
+    const cell = (nr, id, p) => el('td', {}, el('a', {
+      class: 'cell', href: '#/loggskriv/' + nr + '/' + id,
+      'aria-label': namn(id) + ', omgång ' + (nr + 1) + ': ' + (Number.isInteger(p[id]) ? talText(p[id]) : 'skriv poäng'),
+    }, Number.isInteger(p[id]) ? talText(p[id]) : '＋'));
+
+    const poang = l.spelare.length < Rakna.MIN_SPELARE
+      ? el('p', { class: 'svag' }, 'Välj minst 2 spelare först.')
+      : l.satt === 'omgangar' ? [
+        el('div', { class: 'tabellram' }, el('table', {},
+          el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, 'Omgång'), l.spelare.map((id) => el('th', { scope: 'col' }, namn(id))))),
+          el('tbody', {}, l.omgangar.map((p, nr) => el('tr', {}, el('th', { scope: 'row' }, String(nr + 1)), l.spelare.map((id) => cell(nr, id, p))))))),
+        knapp('Lägg till en omgång', () => {
+          l.omgangar.push({});
+          sparaLogg();
+          ga('#/loggskriv/' + (l.omgangar.length - 1) + '/' + l.spelare[0]);
+        }),
+        l.omgangar.length > 1 ? knapp('Ta bort omgång ' + l.omgangar.length, async () => {
+          if (Object.keys(l.omgangar[l.omgangar.length - 1]).length && !await fraga({
+            rubrik: 'Ta bort omgång ' + l.omgangar.length + '?', text: 'Poängen i den omgången försvinner.', ja: 'Ta bort', fara: true,
+          })) return;
+          l.omgangar.pop();
+          sparaLogg();
+          visa(true);
+        }, 'fara') : null,
+      ] : [
+        el('ul', { class: 'lista' }, l.spelare.map((id) => el('li', {}, el('a', { class: 'rad', href: '#/loggskriv/total/' + id },
+          bricka(namn(id)), el('strong', { class: 'mitt' }, namn(id)),
+          el('span', { class: 'hoger' }, Number.isInteger(l.totaler[id]) ? talText(l.totaler[id]) : 'Skriv total ›'))))),
+        el('label', { for: 'antal' }, 'Hur många omgångar? (frivilligt)'),
+        el('p', {}, falt('antal', 'antal', { inputmode: 'numeric', maxlength: '3', autocomplete: 'off' })),
+      ];
+
+    return sida('Logga ett tidigare spel', '#/historik',
+      el('label', { for: 'loggdatum' }, 'När spelades det?'),
+      el('p', {}, falt('loggdatum', 'datum', { type: 'date', max: lokaltDatum(new Date()) })),
+      el('h2', {}, 'Vilka var med?'),
+      spelarval(finns, l.spelare, (id, med) => {
+        l.spelare = med ? l.spelare.concat(id) : l.spelare.filter((x) => x !== id);
+        sparaLogg();
+      }),
+      namnfalt((id) => { if (l.spelare.length < Rakna.MAX_SPELARE) l.spelare.push(id); sparaLogg(); }),
+      el('h2', {}, 'Poäng'),
+      el('div', { class: 'val tva' }, [['omgangar', 'Varje omgång'], ['totalt', 'Bara totalen']].map(([s, t]) => el('button', {
+        type: 'button', 'aria-pressed': String(l.satt === s), onclick: () => { l.satt = s; sparaLogg(); visa(true); },
+      }, t))),
+      poang,
+      el('label', { for: 'anteckning' }, 'Anteckning (frivilligt)'),
+      el('p', {}, falt('anteckning', 'anteckning', { tagg: 'textarea', rows: '3', maxlength: '500' })),
+      knapp('Spara i historiken', () => {
+        const total = l.satt === 'totalt';
+        if (!giltigtDatum(l.datum)) return besked('Välj vilken dag ni spelade, senast i dag.');
+        if (l.spelare.length < Rakna.MIN_SPELARE) return besked('Välj minst 2 spelare.');
+        if (!(total ? harAlla(l.totaler) : l.omgangar.every(harAlla))) return besked('Någon saknar poäng.');
+        const antal = tolkaAntal(l.antal);
+        if (total && antal === undefined) return besked('Antalet omgångar ska vara 1 eller mer, eller tomt.');
+        const bara = (p) => Object.fromEntries(l.spelare.map((id) => [id, p[id]]));
+        const g = {
+          id: nyttId(), typ: 'loggat', status: 'avslutat',
+          startat: new Date(l.datum + 'T12:00:00').toISOString(), avslutat: new Date().toISOString(), datum: l.datum,
+          planerat: null, spelare: l.spelare,
+          omgangar: total ? [] : l.omgangar.map((p) => ({ id: nyttId(), poang: bara(p) })),
+          utkast: {}, lage: 'mellan', visas: false, go: 0, anteckning: l.anteckning.trim(),
+          totaler: total ? bara(l.totaler) : null, antalOmgangar: total ? antal : null,
+        };
+        data.spel.push(g);
+        if (!spara()) { data.spel.pop(); return; }
+        tomLogg();
+        ga('#/historik/' + g.id, true);
+        besked('Spelet är sparat i historiken.');
+      }, 'stor'),
+      knapp('Töm formuläret', async () => {
+        if (!await fraga({ rubrik: 'Töm formuläret?', text: 'Det du har fyllt i här försvinner. Sparade spel påverkas inte.', ja: 'Töm', fara: true })) return;
+        tomLogg();
+        visa();
+      }, 'fara tyst'));
+  }
+
+  function loggskrivsida(vad, sid) {
+    const l = hamtaLogg();
+    const p = vad === 'total' ? l.totaler : l.omgangar[Number(vad)];
+    if (!p || !l.spelare.includes(sid)) return ga('#/logga', true);
+    const efter = Rakna.nastaUtanPoang({ spelare: l.spelare, utkast: { ...p, [sid]: 0 } }, sid);
+    return knappsats({
+      sid,
+      under: vad === 'total' ? 'Total för hela spelet' : 'Omgång ' + (Number(vad) + 1),
+      tomtext: vad === 'total' ? 'Skriv totalen för spelet' : undefined,
+      langd: vad === 'total' ? 5 : 4,
+      tillbaka: '#/logga',
+      varde: p[sid],
+      knapptext: efter ? 'Klar, vidare till ' + namn(efter) : 'Klar',
+      klar: (tal) => {
+        p[sid] = tal;
+        sparaLogg();
+        ga(efter ? '#/loggskriv/' + vad + '/' + efter : '#/logga', true);
+      },
+    });
+  }
+
+  const giltigtDatum = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= '1900-01-01' && d <= lokaltDatum(new Date());
+  /** Tomt ger null, ett heltal från 1 ger talet, annat ger undefined. */
+  function tolkaAntal(text) {
+    const t = String(text).trim();
+    if (!t) return null;
+    return /^\d{1,3}$/.test(t) && Number(t) > 0 ? Number(t) : undefined;
   }
 
   /* ---------- Säkerhetskopia ---------- */
@@ -651,6 +922,7 @@
       return fraga({ rubrik: 'Det gick inte att läsa in', text: 'Det är för fullt på mobilen. Inget har ändrats.', ja: 'Okej', nej: null });
     }
     data = ny;
+    logg = null;
     nyttSpel = null;
     if (spara()) besked('Säkerhetskopian är inläst.');
     visa();
@@ -690,6 +962,7 @@
     '': startsida, spelare: (id) => (id ? spelarandring(id) : spelarsida()), nytt: nyttspelsida,
     spel: spelsida, skriv: skrivsida, ratta: rattasida, slut: slutsida,
     historik: (id) => (id ? historikspel(id) : historiksida()), datum: datumsida, kopia: kopiasida,
+    go: gosida, maraton: maratonsida, logga: loggsida, loggskriv: loggskrivsida,
   };
 
   /** Ritar om skärmen. behall = stanna kvar på samma ställe på sidan. */
@@ -697,6 +970,7 @@
     tangent = null;
     const [namnet, ...delar] = location.hash.replace(/^#\/?/, '').split('/');
     if (namnet !== 'nytt') nyttSpel = null;
+    if (namnet !== 'go') slappSkarmen();
     const rita = Object.hasOwn(SIDOR, namnet) ? SIDOR[namnet] : startsida;
     const innehallet = rita(...delar);
     if (!innehallet) return; // sidan skickade vidare

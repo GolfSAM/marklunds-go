@@ -1,6 +1,6 @@
 /* Gör att appen öppnas även utan nät. Hämtar alltid det nyaste när nätet finns.
    Rör aldrig sparade spel. */
-const LAGER = 'marklunds-go-app-1';
+const LAGER = 'marklunds-go-app-2';
 const FILER = [
   './', 'index.html', 'style.css', 'rakna.js', 'lagring.js', 'app.js',
   'manifest.webmanifest', 'ikoner/ikon-180.png', 'ikoner/ikon-192.png', 'ikoner/ikon-512.png',
