@@ -1,0 +1,7 @@
+# Stannar på datorn, eftersom repot är öppet
+referens/
+PROMPT.md
+CLAUDE.md
+.claude/
+_to_delete/
+.DS_Store
