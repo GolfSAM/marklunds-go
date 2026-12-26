@@ -77,20 +77,3 @@ test('sortering ger delade platser och lägger saknat snitt sist', () => {
   assert.deepEqual(R.sorteraMaraton(rader, 'vinster').map((r) => [r.id, r.plats]), [['c', 1], ['b', 2], ['a', 2]]);
   assert.deepEqual(R.sorteraMaraton(rader, 'snitt').map((r) => [r.id, r.plats]), [['c', 1], ['b', 2], ['a', null]]);
 });
-
-test('GO-räknaren med 4 spelare: 21 utdelningar och sedan sista rundan', () => {
-  assert.deepEqual(R.goLage(4, 0), { hand: 7, hog: 84, kvar: 21, sista: false, slut: false });
-  assert.deepEqual(R.goLage(4, 20), { hand: 27, hog: 4, kvar: 1, sista: false, slut: false });
-  assert.deepEqual(R.goLage(4, 21), { hand: 28, hog: 0, kvar: 0, sista: true, slut: false });
-  assert.deepEqual(R.goLage(4, 22), { hand: 28, hog: 0, kvar: 0, sista: false, slut: true });
-});
-
-test('GO-räknaren lämnar kvar brickor som inte räcker till alla', () => {
-  assert.deepEqual(R.goLage(3, 30), { hand: 37, hog: 1, kvar: 0, sista: true, slut: false });
-  for (let n = 2; n <= 8; n += 1) {
-    for (let go = 0; go < 60; go += 1) {
-      const l = R.goLage(n, go);
-      assert.equal(l.hand * n + l.hog, 112);
-    }
-  }
-});

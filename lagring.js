@@ -13,7 +13,7 @@
        utkast: { spelarId: heltal },    // omgången som matas in just nu
        lage: 'mata' | 'mellan',
        visas: true/false,               // om ställningen är framme
-       go: tal,                         // antal GO i omgången, för GO-räknaren
+       go: 0,                           // används inte (rest från en borttagen GO-räknare)
        anteckning: text,
        totaler: { spelarId: heltal } eller null,  // loggat spel där bara totalen är känd
        antalOmgangar: tal eller null    // används bara ihop med totaler

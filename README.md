@@ -8,11 +8,11 @@ Reglerna och alla etapper står i `PROMPT.md`.
 | Etapp | Läge |
 |---|---|
 | 1. Mata in, summera och spara | Klar och godkänd |
-| 2. Maratontabell och extra funktioner | **Byggd och publicerad. Väntar på test och godkännande.** |
-| 3. Dela mellan mobiler | Inte börjad |
+| 2. Maratontabell och extra funktioner | Klar och godkänd. GO-räknaren togs bort, familjen sköter GO själv |
+| 3. Dela mellan mobiler | **Byggd och publicerad. Databasen måste förberedas en gång, se nedan. Väntar sedan på test.** |
 | 4. Spela i mobilen | Inte börjad |
 
-**Nästa steg:** familjen provar etapp 2 på mobilen. Börja inte på etapp 3 (dela mellan mobiler) innan etapp 2 är godkänd.
+**Nästa steg:** kör `supabase/marklunds-go.sql` i Supabase-projektet Begreppsracet och prova delningen på två mobiler. Etapp 4 börjar med ett förslag som ska godkännas innan något byggs.
 
 ## Var ligger appen?
 
@@ -34,14 +34,25 @@ Appen uppdateras av sig själv någon minut efter att en ändring har skickats t
 Dessutom finns:
 
 - **Maratontabell:** alla avslutade spel ihopräknade, per år eller för alla tider, och rekord. Pågående spel räknas aldrig med.
-- **GO-räknare:** öppnas från omgången. Visar hur många brickor var och en ska ha, hur många som är kvar i högen och när sista rundan börjar. Frivillig.
 - **Logga ett tidigare spel:** ligger under Historik. Skriv poäng per omgång eller bara totalen.
 
 Så räknas snittet: poäng delat med antal omgångar. Loggade spel där ingen vet antalet omgångar räknas med i totalen men inte i snittet. Delad vinst räknas som en vinst för var och en.
 
+## Dela mellan mobiler
+
+Delningen är frivillig. Under **Dela med familjen** klistrar man in en inbjudan. Sedan ser alla samma spelare och spel.
+
+- Databasen ligger i samma Supabase-projekt som DLG Arcade (projektet Begreppsracet). Allt ligger i ett eget schema, `marklunds_go`, och en enda funktion, `marklunds_go_synk`. Inget annat i projektet används eller ändras.
+- Förbered databasen en gång: klistra in hela `supabase/marklunds-go.sql` i SQL Editor och tryck på Run. Familjekoden visas längst ner.
+- Familjekoden är hemlig. Den får aldrig stå i koden, i README eller på GitHub. Adressen och den öppna nyckeln i `delning.js` får synas.
+- Inbjudan är appens adress följd av `#/gamed/` och koden.
+- Utan nät sparas allt på mobilen och skickas när nätet är tillbaka.
+- Att visa ställningen gäller bara den egna mobilen, så att den förblir hemlig för de andra.
+- Har två mobiler ändrat olika saker behålls båda. Har de ändrat samma siffra gäller den som skickades sist. Ett borttaget spel tas bort hos alla.
+
 ## Bra att veta om det som sparas
 
-- Allt sparas i webbläsaren på den mobil man använder. Inget skickas någonstans.
+- Allt sparas i webbläsaren på den mobil man använder. Inget skickas någonstans om man inte har slagit på delningen.
 - Det som sparas hör ihop med webbadressen. Byter appen adress följer spelen inte med av sig själva. Använd Säkerhetskopia för att flytta dem.
 - På iPhone: lägg appen på hemskärmen innan ni börjar spela. Safari kan annars rensa sparade uppgifter om sidan inte har använts på ett tag, och appen på hemskärmen har sitt eget minne.
 - Rensar man webbläsarens data försvinner spelen. Gör därför en säkerhetskopia ibland.
@@ -65,6 +76,8 @@ python3 -m http.server 8123 --bind 127.0.0.1
 | `app.js` | Alla skärmar och knappar |
 | `rakna.js` | All räkning: summor, ställning och vinnare |
 | `lagring.js` | Hur uppgifterna ser ut, kontroll av dem och säkerhetskopian |
+| `delning.js` | Vad som skickas mellan mobilerna och hur ändringar slås ihop |
+| `supabase/marklunds-go.sql` | Databasdelen. Körs en gång i Supabase |
 | `sw.js` | Gör att appen öppnas utan nät |
 | `manifest.webmanifest`, `ikoner/` | Namn och ikon på hemskärmen |
 | `tester/` | Automatiska tester |
@@ -74,7 +87,7 @@ python3 -m http.server 8123 --bind 127.0.0.1
 
 - Vanlig HTML, CSS och JavaScript. Inget byggsteg och inga paket.
 - Kör testerna med `node --test` i den här mappen. Alla ska bli gröna.
-- Formen på det som sparas beskrivs överst i `lagring.js`. Ändras den måste `VERSION` höjas och gamla uppgifter räknas om, så att ingen historik går förlorad.
+- Formen på det som sparas beskrivs överst i `lagring.js`. Ändras den måste `VERSION` höjas och gamla uppgifter räknas om, så att ingen historik går förlorad. Höj `VERSION` i `delning.js` samtidigt.
 - Varje spel har fältet `typ`, som är `fysiskt` eller `loggat`. Digitala spel kan få en egen typ i etapp 4.
 - En borttagen spelare tas aldrig bort ur uppgifterna utan märks med `borttagen`, eftersom gamla spel pekar på den.
 - Ett pågående spel får aldrig avslöja poäng någonstans, inte heller i maratontabellen.

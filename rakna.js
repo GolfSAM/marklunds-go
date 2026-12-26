@@ -5,8 +5,6 @@
 
   const MIN_SPELARE = 2;
   const MAX_SPELARE = 8;
-  const ANTAL_BRICKOR = 112;
-  const BRICKOR_VID_START = 7;
 
   function summa(tal) {
     return tal.reduce((a, b) => a + b, 0);
@@ -114,26 +112,10 @@
     })).sort((a, b) => (v(a) === v(b) ? b.total - a.total : v(b) - v(a)));
   }
 
-  /* ---------- GO-räknare ---------- */
-
-  /** Läget efter ett antal GO. När högen inte räcker till en bricka var är det sista rundan. */
-  function goLage(antalSpelare, antalGo) {
-    const start = ANTAL_BRICKOR - BRICKOR_VID_START * antalSpelare;
-    const utdelningar = Math.floor(start / antalSpelare);
-    const delade = Math.min(antalGo, utdelningar);
-    return {
-      hand: BRICKOR_VID_START + delade,
-      hog: start - delade * antalSpelare,
-      kvar: utdelningar - delade,
-      sista: antalGo === utdelningar,
-      slut: antalGo > utdelningar,
-    };
-  }
-
   const api = {
     MIN_SPELARE, MAX_SPELARE, summa, poangFor, stallning, vinnare,
     franSistTillForst, antalKlara, allaKlara, nastaUtanPoang,
-    totalFor, antalOmgangar, ar, maraton, sorteraMaraton, goLage,
+    totalFor, antalOmgangar, ar, maraton, sorteraMaraton,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else rot.Rakna = api;
