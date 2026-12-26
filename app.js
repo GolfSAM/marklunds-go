@@ -950,7 +950,7 @@
     try {
       svar = await fetch(Delning.ADRESS + '/rest/v1/rpc/marklunds_go_synk', {
         method: 'POST',
-        headers: { apikey: Delning.NYCKEL, Authorization: 'Bearer ' + Delning.NYCKEL, 'Content-Type': 'application/json' },
+        headers: { apikey: Delning.NYCKEL, 'Content-Type': 'application/json' },
         body: JSON.stringify({ p_kod: kod, p_sedan: sedan, p_dokument: dokument }),
         signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined,
       });

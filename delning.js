@@ -9,8 +9,8 @@
   'use strict';
 
   // Adressen och den öppna nyckeln får synas. Familjekoden får ALDRIG stå i koden.
-  const ADRESS = 'https://yafkxfuveudkccjkkcto.supabase.co';
-  const NYCKEL = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlhZmt4ZnV2ZXVka2NjamtrY3RvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYxMjgxNzMsImV4cCI6MjA5MTcwNDE3M30.yR26rgUwAouA9LV6MuXncOTsIiQvrhhe06o4vqK3pA0';
+  const ADRESS = 'https://blzibvpdiaesmddxwvwd.supabase.co';
+  const NYCKEL = 'sb_publishable_QIio1pv7N8yyoiqNxtpN_g_g3c7-v1h';
 
   const VERSION = 2; // höjs när formen i lagring.js ändras
   const arObjekt = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);

@@ -9,10 +9,10 @@ Reglerna och alla etapper står i `PROMPT.md`.
 |---|---|
 | 1. Mata in, summera och spara | Klar och godkänd |
 | 2. Maratontabell och extra funktioner | Klar och godkänd. GO-räknaren togs bort, familjen sköter GO själv |
-| 3. Dela mellan mobiler | **Byggd och publicerad. Databasen måste förberedas en gång, se nedan. Väntar sedan på test.** |
+| 3. Dela mellan mobiler | **Byggd och publicerad. Databasen är förberedd. Väntar på test på riktiga mobiler.** |
 | 4. Spela i mobilen | Inte börjad |
 
-**Nästa steg:** kör `supabase/marklunds-go.sql` i Supabase-projektet Begreppsracet och prova delningen på två mobiler. Etapp 4 börjar med ett förslag som ska godkännas innan något byggs.
+**Nästa steg:** prova delningen på två mobiler. Etapp 4 börjar med ett förslag som ska godkännas innan något byggs.
 
 ## Var ligger appen?
 
@@ -42,8 +42,9 @@ Så räknas snittet: poäng delat med antal omgångar. Loggade spel där ingen v
 
 Delningen är frivillig. Under **Dela med familjen** klistrar man in en inbjudan. Sedan ser alla samma spelare och spel.
 
-- Databasen ligger i samma Supabase-projekt som DLG Arcade (projektet Begreppsracet). Allt ligger i ett eget schema, `marklunds_go`, och en enda funktion, `marklunds_go_synk`. Inget annat i projektet används eller ändras.
-- Förbered databasen en gång: klistra in hela `supabase/marklunds-go.sql` i SQL Editor och tryck på Run. Familjekoden visas längst ner.
+- Databasen ligger i Supabase-projektet GolfSAM. Allt ligger i ett eget schema, `marklunds_go`, och en enda funktion, `marklunds_go_synk`. Inget annat i projektet används eller ändras.
+- Databasen är redan förberedd med `supabase/marklunds-go.sql`. Familjekoden visas om man kör `select kod from marklunds_go.familj;` i SQL Editor.
+- Planen är att senare flytta databasdelen till ett eget Supabase-projekt för blandade småprojekt, när DLG Arcade har flyttat och lämnat en ledig plats. Kör då filen i det nya projektet, flytta raderna i `familj` och `dokument` (och räknaren `rev`) och byt adress och nyckel i `delning.js`.
 - Familjekoden är hemlig. Den får aldrig stå i koden, i README eller på GitHub. Adressen och den öppna nyckeln i `delning.js` får synas.
 - Inbjudan är appens adress följd av `#/gamed/` och koden.
 - Utan nät sparas allt på mobilen och skickas när nätet är tillbaka.
