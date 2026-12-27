@@ -5,11 +5,7 @@
   const NYCKEL = 'marklunds-go';
   const NYCKEL_FORE = 'marklunds-go-fore-inlasning';
   const NYCKEL_TRASIG = 'marklunds-go-trasig';
-  const BOKSTAVSPOANG = {
-    A: 1, R: 1, E: 1, S: 1, D: 1, L: 1, N: 1, T: 1, I: 1, O: 2, G: 2,
-    H: 3, K: 3, M: 3, P: 3, U: 3, B: 4, F: 4, V: 4, Å: 4, Ä: 4, Ö: 4,
-    C: 8, Y: 8, J: 8, Q: 10, X: 10, Z: 10,
-  };
+  const BOKSTAVSPOANG = Object.fromEntries(Korsord.STANDARD.map((t) => [t.bokstav, t.poang]));
 
   let tangent = null; // tar emot tangenttryck när knappsatsen är framme
   let nyttSpel = null; // valen på sidan Nytt spel
@@ -161,6 +157,7 @@
       lank('Nytt spel', '#/nytt', pagar.length ? '' : 'stor'),
       el('nav', { class: 'meny' },
         menyrad('Spelare', '#/spelare', aktiva().length),
+        menyrad('Öva på spelbordet', '#/ova', null),
         menyrad('Maratontabell', '#/maraton', null),
         menyrad('Historik', '#/historik', klara),
         menyrad('Dela med familjen', '#/dela', delning ? 'På' : null),
@@ -1150,6 +1147,87 @@
     if (document.visibilityState === 'visible') synka(); else clearTimeout(synkTid);
   });
 
+  /* ---------- Övningsbordet ---------- */
+
+  // Ligger för sig själv. Övningen delas inte, räknas inte och följer inte med i säkerhetskopian.
+  const NYCKEL_OVNING = 'marklunds-go-ovning';
+  let bord = null;
+
+  function hamtaOvning() {
+    try {
+      const o = JSON.parse(localStorage.getItem(NYCKEL_OVNING));
+      return Korsord.hel(o) ? o : null;
+    } catch (e) { return null; }
+  }
+  function sparaOvning(o) {
+    try { localStorage.setItem(NYCKEL_OVNING, JSON.stringify(o)); } catch (e) { besked('Övningen gick inte att spara.'); }
+  }
+
+  function ovasida() {
+    const gammal = hamtaOvning();
+    const pagar = gammal && !gammal.slut;
+    let antal = 4;
+    const beskriv = () => 'Då säger du GO ' + (Math.floor((112 - Korsord.START * antal) / antal) + 1) + ' gånger.';
+    const text = el('p', { class: 'svag liten', role: 'status' }, beskriv());
+    const knappar = [2, 3, 4, 5, 6, 7, 8].map((n) => el('button', {
+      type: 'button', 'aria-pressed': String(n === antal),
+      onclick: () => {
+        antal = n;
+        knappar.forEach((k, i) => k.setAttribute('aria-pressed', String(i + 2 === n)));
+        text.textContent = beskriv();
+      },
+    }, String(n)));
+    return sida('Öva på spelbordet', '#/',
+      el('p', {}, 'Du spelar ensam och bygger ditt eget korsord. Övningen räknas inte i historiken eller maratontabellen.'),
+      pagar ? lank('Fortsätt övningen', '#/bord', 'stor') : null,
+      el('h2', {}, 'Hur många ska vi låtsas att ni är?'),
+      el('p', { class: 'svag liten' }, 'Ju fler ni är, desto fortare tar brickorna slut.'),
+      el('div', { class: 'val fyra' }, knappar), text,
+      knapp('Starta en ny övning', async () => {
+        if (pagar && !await fraga({
+          rubrik: 'Börja om?', text: 'Övningen du håller på med försvinner.', ja: 'Ja, börja om', nej: 'Nej, behåll den',
+        })) return;
+        sparaOvning(Korsord.nyOmgang(antal));
+        bord = null;
+        ga('#/bord');
+      }, pagar ? '' : 'stor'));
+  }
+
+  function ovningsresultat(o) {
+    const p = Korsord.rakna(o);
+    const rad = (text, tal) => el('div', {}, el('span', {}, text), el('strong', {}, talText(tal)));
+    return el('div', { class: 'facit' },
+      el('h2', {}, 'Din poäng: ' + talText(p.total)),
+      rad('Vågräta ord', p.vagratt), rad('Lodräta ord', p.lodratt), rad('Brickor utan ord', p.minus ? -p.minus : 0),
+      p.ord.length ? el('details', {}, el('summary', {}, 'Visa alla ord'),
+        p.ord.map((x) => rad(x.text + (x.riktning === 'vagratt' ? ' →' : ' ↓'), x.poang))) : null,
+      lank('Öva igen', '#/ova', 'stor'));
+  }
+
+  function bordsida() {
+    if (bord && document.contains(bord.rot)) return null; // rör inte bordet mitt i ett drag
+    const o = hamtaOvning();
+    if (!o) return ga('#/ova', true);
+    const klar = el('button', {
+      type: 'button', class: 'avsluta', hidden: o.slut,
+      onclick: async () => {
+        if (await fraga({
+          rubrik: 'Avsluta övningen?', text: 'Då räknas poängen. Brickor som inte ligger i något ord ger minus.',
+          ja: 'Avsluta och räkna', nej: 'Fortsätt öva',
+        })) bord.avsluta();
+      },
+    }, 'Avsluta');
+    bord = Bord.skapa({
+      omgang: o, hjalp: { el, besked }, resultat: ovningsresultat,
+      andrad: (ny) => { sparaOvning(ny); klar.hidden = ny.slut; },
+    });
+    return [
+      el('div', { class: 'bordhuvud' }, el('a', { class: 'tillbaka', href: '#/ova' }, '‹ Tillbaka'),
+        el('h1', { tabindex: '-1' }, 'Övning'), klar),
+      bord.rot,
+    ];
+  }
+
   /* ---------- Välj skärm ---------- */
 
   const SIDOR = {
@@ -1157,6 +1235,7 @@
     spel: spelsida, skriv: skrivsida, ratta: rattasida, slut: slutsida,
     historik: (id) => (id ? historikspel(id) : historiksida()), datum: datumsida, kopia: kopiasida,
     dela: delasida, gamed: gamedsida, maraton: maratonsida, logga: loggsida, loggskriv: loggskrivsida,
+    ova: ovasida, bord: bordsida,
   };
 
   /** Ritar om skärmen. behall = stanna kvar på samma ställe på sidan. */
@@ -1168,6 +1247,7 @@
     const innehallet = rita(...delar);
     if (!innehallet) return; // sidan skickade vidare
     const app = document.getElementById('app');
+    document.body.classList.toggle('bordlage', rita === bordsida);
     app.replaceChildren(...innehallet.flat(Infinity).filter(Boolean));
     if (behall !== true) {
       window.scrollTo(0, 0);

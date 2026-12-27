@@ -10,9 +10,19 @@ Reglerna och alla etapper står i `PROMPT.md`.
 | 1. Mata in, summera och spara | Klar och godkänd |
 | 2. Maratontabell och extra funktioner | Klar och godkänd. GO-räknaren togs bort, familjen sköter GO själv |
 | 3. Dela mellan mobiler | **Byggd och publicerad. Databasen är förberedd. Väntar på test på riktiga mobiler.** |
-| 4. Spela i mobilen | Inte börjad |
+| 4a. Övningsbord för en person | **Byggt och publicerat. Väntar på godkännande.** |
+| 4b. Spela tillsammans, var och en på sin mobil | Inte börjad |
+| 4c. Barnläge och finputs | Inte börjad |
 
-**Nästa steg:** prova delningen på två mobiler. Etapp 4 börjar med ett förslag som ska godkännas innan något byggs.
+**Nästa steg:** prova övningsbordet och sedan delningen på två mobiler. Bygg 4b först när båda är godkända.
+
+Bestämt för 4b och 4c (förslaget som användaren sa ja till):
+
+- Databasen sköter högen och utdelningen. En startar spelet, de andra går med på sin mobil.
+- Tappar någon nätet fortsätter spelet. Personen får sina missade brickor när den är tillbaka.
+- Kommer ingen till sista GO kan omgången avslutas om alla godkänner. Olagda brickor ger minus.
+- Ställningen visas när alla har godkänt. Den som startade spelet kan hoppa över någon som har lämnat.
+- Kvar från `PROMPT.md`: brickornas antal och poäng ska gå att ändra under Inställningar. Tabellen är `STANDARD` i `korsord.js`, och varje omgång bär redan med sig sina egna poäng.
 
 ## Var ligger appen?
 
@@ -35,6 +45,8 @@ Dessutom finns:
 
 - **Maratontabell:** alla avslutade spel ihopräknade, per år eller för alla tider, och rekord. Pågående spel räknas aldrig med.
 - **Logga ett tidigare spel:** ligger under Historik. Skriv poäng per omgång eller bara totalen.
+
+- **Öva på spelbordet:** en person bygger korsord i mobilen. Övningen sparas bara på mobilen, under en egen nyckel, och räknas aldrig med någonstans.
 
 Så räknas snittet: poäng delat med antal omgångar. Loggade spel där ingen vet antalet omgångar räknas med i totalen men inte i snittet. Delad vinst räknas som en vinst för var och en.
 
@@ -76,6 +88,8 @@ python3 -m http.server 8123 --bind 127.0.0.1
 | `style.css` | Färger, storlekar och utseende. Färgerna står överst |
 | `app.js` | Alla skärmar och knappar |
 | `rakna.js` | All räkning: summor, ställning och vinnare |
+| `korsord.js` | Regler för spel i mobilen: brickor, hög, korsord, GO och poäng |
+| `bord.js` | Spelbordet: dra, trycka, zooma och flytta ord |
 | `lagring.js` | Hur uppgifterna ser ut, kontroll av dem och säkerhetskopian |
 | `delning.js` | Vad som skickas mellan mobilerna och hur ändringar slås ihop |
 | `supabase/marklunds-go.sql` | Databasdelen. Körs en gång i Supabase |
@@ -89,7 +103,7 @@ python3 -m http.server 8123 --bind 127.0.0.1
 - Vanlig HTML, CSS och JavaScript. Inget byggsteg och inga paket.
 - Kör testerna med `node --test` i den här mappen. Alla ska bli gröna.
 - Formen på det som sparas beskrivs överst i `lagring.js`. Ändras den måste `VERSION` höjas och gamla uppgifter räknas om, så att ingen historik går förlorad. Höj `VERSION` i `delning.js` samtidigt.
-- Varje spel har fältet `typ`, som är `fysiskt` eller `loggat`. Digitala spel kan få en egen typ i etapp 4.
+- Varje spel har fältet `typ`, som är `fysiskt` eller `loggat`. Digitala spel kan få en egen typ i etapp 4b.
 - En borttagen spelare tas aldrig bort ur uppgifterna utan märks med `borttagen`, eftersom gamla spel pekar på den.
 - Ett pågående spel får aldrig avslöja poäng någonstans, inte heller i maratontabellen.
 - Läggs en ny fil till i appen ska den också in i listan i `sw.js`.
