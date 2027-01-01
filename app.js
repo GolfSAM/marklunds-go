@@ -1208,17 +1208,17 @@
     if (bord && document.contains(bord.rot)) return null; // rör inte bordet mitt i ett drag
     const o = hamtaOvning();
     if (!o) return ga('#/ova', true);
+    const fragaAvsluta = async (rubrik, nej) => {
+      if (await fraga({
+        rubrik, text: 'Då räknas poängen. Brickor som inte ligger i något ord ger minus.', ja: 'Avsluta och räkna', nej,
+      })) bord.avsluta();
+    };
     const klar = el('button', {
-      type: 'button', class: 'avsluta', hidden: o.slut,
-      onclick: async () => {
-        if (await fraga({
-          rubrik: 'Avsluta övningen?', text: 'Då räknas poängen. Brickor som inte ligger i något ord ger minus.',
-          ja: 'Avsluta och räkna', nej: 'Fortsätt öva',
-        })) bord.avsluta();
-      },
+      type: 'button', class: 'avsluta', hidden: o.slut, onclick: () => fragaAvsluta('Avsluta övningen?', 'Fortsätt öva'),
     }, 'Avsluta');
     bord = Bord.skapa({
       omgang: o, hjalp: { el, besked }, resultat: ovningsresultat,
+      hogenSlut: () => fragaAvsluta('Högen är slut. Vill du avsluta?', 'Fortsätt bygga'),
       andrad: (ny) => { sparaOvning(ny); klar.hidden = ny.slut; },
     });
     return [

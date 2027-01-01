@@ -10,13 +10,15 @@
   const HALLTID = 400;
 
   /** hjalp = { el, besked }. andrad(omgang) anropas efter varje ändring.
-      resultat(omgang) ger det som visas under bordet när omgången är slut. */
-  function skapa({ omgang, hjalp, andrad, resultat }) {
+      resultat(omgang) ger det som visas under bordet när omgången är slut.
+      hogenSlut() anropas när man trycker Kan inte och det inte finns fler brickor att få. */
+  function skapa({ omgang, hjalp, andrad, resultat, hogenSlut }) {
     const { el, besked } = hjalp;
     let o = omgang;
     let vy = { x: 0, y: 0, z: 1 };
     let valda = []; // markerade brickor, den första är den man tryckte på
     let nyBricka = null;
+    let senasteNya = 0; // när Kan inte senast gav en bricka
     const pekare = new Map();
     let gest = null;
 
@@ -104,9 +106,11 @@
         el('p', { class: 'hogen' }, Korsord.sistaRundan(o)
           ? el('strong', {}, 'Sista rundan! Nästa GO avslutar.')
           : o.hog.length + ' brickor kvar i högen'),
-        el('button', { type: 'button', class: 'knapp stor goknapp', disabled: !ok, onclick: sagGo },
-          'GO', ok ? null : el('span', {}, hinder === 'hand'
-            ? 'Lägg ' + antal + (antal === 1 ? ' bricka till' : ' brickor till') : 'Alla ord måste sitta ihop')));
+        el('div', { class: 'gorad' },
+          el('button', { type: 'button', class: 'knapp stor goknapp', disabled: !ok, onclick: sagGo },
+            'GO', ok ? null : el('span', {}, hinder === 'hand'
+              ? 'Lägg ' + antal + (antal === 1 ? ' bricka till' : ' brickor till') : 'Alla ord måste sitta ihop')),
+          el('button', { type: 'button', class: 'knapp kanintknapp', disabled: ok, onclick: sagKanInte }, 'Kan inte')));
     }
 
     function satt(ny) {
@@ -126,6 +130,20 @@
       if (ny.slut) { besked('GO! Omgången är slut.'); visaAllt(); } else {
         besked((Korsord.sistaRundan(ny) ? 'Sista rundan! ' : 'GO! ') + 'Du fick ' + ny.brickor[nyBricka].b + '.');
       }
+    }
+
+    function sagKanInte() {
+      if (Korsord.sistaRundan(o)) return hogenSlut();
+      if (Date.now() - senasteNya < 600) return undefined; // ett dubbeltryck ska bara ge en bricka
+      const ny = Korsord.kanInte(o);
+      if (ny === o) return undefined;
+      senasteNya = Date.now();
+      nyBricka = ny.hand.at(-1);
+      satt(ny);
+      hand.scrollTop = hand.scrollHeight; // den nya ligger sist
+      under.querySelector('.kanintknapp').focus({ preventScroll: true });
+      if (navigator.vibrate) navigator.vibrate(60);
+      return besked((Korsord.sistaRundan(ny) ? 'Sista rundan! ' : '') + 'Du fick ' + ny.brickor[nyBricka].b + '.');
     }
 
     /* ---------- Zooma och flytta bordet ---------- */

@@ -97,16 +97,23 @@
   /** Sista rundan: högen räcker inte till en bricka var. */
   const sistaRundan = (omgang) => omgang.hog.length < omgang.antal;
 
-  /** GO: alla tar en ny bricka, eller så är omgången slut. */
-  function go(omgang) {
-    if (!kanGo(omgang).ok) return omgang;
-    if (sistaRundan(omgang)) return { ...omgang, slut: true };
+  /** Alla tar en ny bricka. Den nya hamnar sist på handen. */
+  function dela(omgang) {
     const ny = omgang.hog[0];
     return {
       ...omgang, hog: omgang.hog.slice(omgang.antal),
-      brickor: { ...omgang.brickor, [ny.id]: ny }, hand: [ny.id],
+      brickor: { ...omgang.brickor, [ny.id]: ny }, hand: [...omgang.hand, ny.id],
     };
   }
+
+  /** GO: alla tar en ny bricka, eller så är omgången slut. */
+  function go(omgang) {
+    if (!kanGo(omgang).ok) return omgang;
+    return sistaRundan(omgang) ? { ...omgang, slut: true } : dela(omgang);
+  }
+
+  /** Kan inte, när man är ensam: en ny bricka direkt. Oförändrat om man kan säga GO eller om högen är slut. */
+  const kanInte = (omgang) => (omgang.slut || kanGo(omgang).ok || sistaRundan(omgang) ? omgang : dela(omgang));
 
   /** Lägger eller flyttar brickor så att ankaret hamnar på rutan. null om det är upptaget. */
   function lagg(omgang, ids, ankare, [r, k]) {
@@ -143,7 +150,7 @@
     } catch (e) { return false; }
   }
 
-  const api = { STANDARD, START, nyHog, nyOmgang, hittaOrd, ordMed, rakna, kanGo, sistaRundan, go, lagg, taTillbaka, hel };
+  const api = { STANDARD, START, nyHog, nyOmgang, hittaOrd, ordMed, rakna, kanGo, sistaRundan, go, kanInte, lagg, taTillbaka, hel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else rot.Korsord = api;
 })(typeof self !== 'undefined' ? self : this);

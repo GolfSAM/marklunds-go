@@ -59,6 +59,38 @@ test('en hel omgång tar slut när högen inte räcker till alla', () => {
   }
 });
 
+test('Kan inte ger en ny bricka och behåller de gamla', () => {
+  let o = K.nyOmgang(4);
+  o = K.lagg(o, [o.hand[0]], o.hand[0], [0, 0]);
+  const ny = K.kanInte(o);
+  assert.deepEqual(ny.hand, [...o.hand, o.hog[0].id]);
+  assert.deepEqual(ny.lagda, o.lagda);
+  assert.equal(ny.hog.length, o.hog.length - 4, 'alla tar en bricka, precis som vid GO');
+  assert.equal(K.hel(ny), true);
+});
+
+test('Kan inte tills högen är slut ger inga dubbla brickor', () => {
+  for (let antal = 2; antal <= 8; antal++) {
+    let o = K.nyOmgang(antal);
+    let varv = 0;
+    while (!K.sistaRundan(o)) { o = K.kanInte(o); varv += 1; }
+    assert.equal(varv, Math.floor((112 - 7 * antal) / antal));
+    assert.equal(new Set(o.hand).size, 7 + varv);
+    assert.ok(o.hog.every((x) => !o.brickor[x.id]));
+    assert.equal(K.kanInte(o), o, 'högen är slut, ingen ny bricka');
+    assert.equal(o.slut, false, 'omgången avslutas inte av sig själv');
+  }
+});
+
+test('Kan inte gör inget när man kan säga GO eller när omgången är slut', () => {
+  const hog = [{ id: 'x1', b: 'A', p: 1 }, { id: 'x2', b: 'B', p: 4 }];
+  const klar = { ...rita(['KO', '.S']), hog };
+  assert.equal(K.kanInte(klar), klar);
+  const slut = { ...rita(['KO'], 'A'), hog, slut: true };
+  assert.equal(K.kanInte(slut), slut);
+  assert.equal(K.kanInte({ ...slut, slut: false }).hand.length, 2);
+});
+
 test('flytta ett helt ord, men inte ovanpå andra brickor', () => {
   const o = rita(['SOL', '...', 'KO.']);
   const sol = K.ordMed(o.lagda, 'b0')[0].ids;

@@ -10,11 +10,15 @@ Reglerna och alla etapper står i `PROMPT.md`.
 | 1. Mata in, summera och spara | Klar och godkänd |
 | 2. Maratontabell och extra funktioner | Klar och godkänd. GO-räknaren togs bort, familjen sköter GO själv |
 | 3. Dela mellan mobiler | **Byggd och publicerad. Databasen är förberedd. Väntar på test på riktiga mobiler.** |
-| 4a. Övningsbord för en person | **Byggt och publicerat. Väntar på godkännande.** |
+| 4a. Övningsbord för en person | **Byggt och publicerat. Knappen "Kan inte" är också publicerad. Väntar på test på mobilen.** |
 | 4b. Spela tillsammans, var och en på sin mobil | Inte börjad |
 | 4c. Barnläge och finputs | Inte börjad |
 
-**Nästa steg:** prova övningsbordet och sedan delningen på två mobiler. Bygg 4b först när båda är godkända.
+**Nästa steg:**
+
+1. Användaren provar knappen "Kan inte" på övningsbordet.
+2. När den är godkänd: gör delningen enklare, med knapparna "Bjud in en mobil" och "Gå med", en tillfällig sifferkod med 6 siffror, QR-kod och länk. Ingen ska behöva öppna Supabase eller se familjekoden. Fråga innan något ändras i Supabase.
+3. Bygg 4b först när båda är godkända. Reglerna för "Kan inte" med flera spelare står i `PROMPT.md`.
 
 Bestämt för 4b och 4c (förslaget som användaren sa ja till):
 
@@ -46,7 +50,7 @@ Dessutom finns:
 - **Maratontabell:** alla avslutade spel ihopräknade, per år eller för alla tider, och rekord. Pågående spel räknas aldrig med.
 - **Logga ett tidigare spel:** ligger under Historik. Skriv poäng per omgång eller bara totalen.
 
-- **Öva på spelbordet:** en person bygger korsord i mobilen. Övningen sparas bara på mobilen, under en egen nyckel, och räknas aldrig med någonstans.
+- **Öva på spelbordet:** en person bygger korsord i mobilen. Kan man inte lägga alla brickor trycker man på **Kan inte** och får en ny. Övningen sparas bara på mobilen, under en egen nyckel, och räknas aldrig med någonstans.
 
 Så räknas snittet: poäng delat med antal omgångar. Loggade spel där ingen vet antalet omgångar räknas med i totalen men inte i snittet. Delad vinst räknas som en vinst för var och en.
 
