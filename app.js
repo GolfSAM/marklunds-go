@@ -26,6 +26,8 @@
   }
 
   const NYCKEL_DELNING = 'marklunds-go-delning';
+  const NYCKEL_SYNKAD = 'marklunds-go-synkad'; // när delningen senast uppdaterades
+  const NYCKEL_MOBIL = 'marklunds-go-mobil';
   let data = hamta();
   let delning = hamtaDelning(); // { kod, rev, bas } eller null när inget delas
 
@@ -160,7 +162,8 @@
         menyrad('Öva på spelbordet', '#/ova', null),
         menyrad('Maratontabell', '#/maraton', null),
         menyrad('Historik', '#/historik', klara),
-        menyrad('Dela med familjen', '#/dela', delning ? 'På' : null),
+        menyrad('Dela med familjen', '#/dela', delning ? 'På' : 'Av'),
+        delning ? el('p', { id: 'synklage', class: 'svag liten' }, synkText()) : null,
         menyrad('Säkerhetskopia', '#/kopia', null)),
     ];
   }
@@ -926,29 +929,37 @@
   let synkar = false;
   let synkaIgen = false;
   let synkTid = null;
-  let synkLage = { klar: null, fel: null };
+  let synkLage = { klar: delning ? hamtaSynkad() : null, fel: null };
+
+  function hamtaSynkad() {
+    const d = new Date(Number(localStorage.getItem(NYCKEL_SYNKAD)) || NaN);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
 
   function hamtaDelning() {
     try {
       const d = JSON.parse(localStorage.getItem(NYCKEL_DELNING));
-      return d && Delning.tolkaKod(d.kod) && d.bas ? d : null;
+      return d && Delning.arLank(d.kod) && d.bas ? d : null;
     } catch (e) { return null; }
   }
 
   const FELTEXT = {
-    FEL_KOD: 'Koden stämmer inte. Be om en ny inbjudan.',
-    INTE_KLAR: 'Databasen är inte förberedd än.',
+    FEL_KOD: 'Den här mobilen är inte med längre. Tryck på Sluta dela och gå sedan med igen.',
+    INTE_KLAR: 'Delningen är inte igång än. Försök igen om en stund.',
     NY_VERSION: 'Det finns en nyare version av appen. Stäng appen helt och öppna den igen.',
     INGET_NAT: 'Ingen kontakt just nu. Allt sparas på mobilen och skickas när nätet är tillbaka.',
   };
 
-  async function fragaDatabasen(kod, sedan, dokument) {
+  const fragaDatabasen = (kod, sedan, dokument) =>
+    anropa('marklunds_go_synk', { p_kod: kod, p_sedan: sedan, p_dokument: dokument });
+
+  async function anropa(funktion, varden) {
     let svar;
     try {
-      svar = await fetch(Delning.ADRESS + '/rest/v1/rpc/marklunds_go_synk', {
+      svar = await fetch(Delning.ADRESS + '/rest/v1/rpc/' + funktion, {
         method: 'POST',
         headers: { apikey: Delning.NYCKEL, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ p_kod: kod, p_sedan: sedan, p_dokument: dokument }),
+        body: JSON.stringify(varden),
         signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined,
       });
     } catch (e) { throw new Error('INGET_NAT'); }
@@ -1002,6 +1013,7 @@
         if (svar.dokument.length) localStorage.setItem(NYCKEL_DELNING, JSON.stringify(min));
       }
       synkLage = { klar: new Date(), fel: null };
+      try { localStorage.setItem(NYCKEL_SYNKAD, String(Date.now())); } catch (e) { /* fullt */ }
     } catch (e) {
       synkLage.fel = FELTEXT[e.message] || 'Delningen fungerar inte just nu. Dina spel finns kvar på mobilen.';
     } finally {
@@ -1022,124 +1034,287 @@
     synkTid = setTimeout(synka, 500);
   }
 
+  /** Till exempel "klockan 14:05" eller "31 december klockan 14:05". */
+  function narText(d) {
+    const tid = 'klockan ' + d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
+    return lokaltDatum(d) === lokaltDatum(new Date()) ? tid : d.toLocaleDateString('sv-SE', { day: 'numeric', month: 'long' }) + ' ' + tid;
+  }
+  function synkText() {
+    const nar = synkLage.klar ? 'Senast uppdaterad ' + narText(synkLage.klar) + '.' : '';
+    return synkLage.fel ? [synkLage.fel, nar].filter(Boolean).join(' ') : nar || 'Hämtar …';
+  }
   function ritaSynkLage() {
     const ruta = document.getElementById('synklage');
-    if (!ruta) return;
-    ruta.textContent = synkLage.fel || (synkLage.klar
-      ? 'Allt är delat. Senast klockan ' + synkLage.klar.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' }) + '.'
-      : 'Hämtar …');
+    if (ruta && ruta.textContent !== synkText()) ruta.textContent = synkText();
   }
 
   function delasida() {
     if (!delning) {
-      const falt = el('input', { id: 'inbjudan', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
       return sida('Dela med familjen', '#/',
         el('p', {}, 'Då ser alla i familjen samma spelare, historik och maratontabell på sin egen mobil.'),
-        el('form', {
-          onsubmit: (e) => {
-            e.preventDefault();
-            const kod = Delning.tolkaKod(falt.value);
-            if (!kod) return besked('Det där är ingen inbjudan. Klistra in hela länken.');
-            ga('#/gamed/' + kod);
-          },
-        },
-        el('label', { for: 'inbjudan' }, 'Klistra in inbjudan'),
-        el('p', {}, falt),
-        el('button', { class: 'knapp stor', type: 'submit' }, 'Gå med')));
+        lank('Gå med', '#/gamed', 'stor'),
+        el('p', { class: 'svag' }, 'Be någon som redan är med att öppna Dela med familjen och trycka på Bjud in en mobil. Då får du en kod.'));
     }
-    const inbjudan = location.href.split('#')[0] + '#/gamed/' + delning.kod;
-    setTimeout(() => { ritaSynkLage(); synka(); }, 0);
+    setTimeout(() => synka(), 0);
     return sida('Dela med familjen', '#/',
-      el('p', { id: 'synklage', role: 'status' }, 'Hämtar …'),
-      knapp('Skicka inbjudan', async () => {
-        if (navigator.share) {
-          try { await navigator.share({ title: 'Marklunds GO', text: inbjudan }); return; } catch (e) { if (e.name === 'AbortError') return; }
-        }
-        try { await navigator.clipboard.writeText(inbjudan); besked('Länken är kopierad. Klistra in den i ett meddelande.'); } catch (e) {
-          fraga({ rubrik: 'Kopiera länken', text: inbjudan, ja: 'Klar', nej: null });
-        }
-      }, 'stor'),
-      el('p', { class: 'svag liten' }, 'Skicka den bara till familjen. Alla som har länken kan se och ändra era spel.'),
-      el('h2', {}, 'Till dig som får inbjudan på iPhone'),
-      el('p', {}, 'Lägg appen på hemskärmen först och öppna den därifrån. Tryck på Dela med familjen och klistra in länken där.'),
+      el('p', {}, el('strong', {}, 'Delningen är på.'), ' Ni ser samma spelare och spel.'),
+      el('p', { id: 'synklage', class: 'svag', role: 'status' }, synkText()),
+      lank('Bjud in en mobil', '#/bjudin', 'stor'),
+      el('p', { class: 'svag liten' }, 'Bjud bara in familjen. Alla som är med kan se och ändra era spel.'),
       knapp('Sluta dela på den här mobilen', async () => {
         if (!await fraga({
           rubrik: 'Sluta dela?',
-          text: 'Spelen finns kvar på den här mobilen och hos de andra, men ändringar skickas inte längre. Du behöver en inbjudan för att gå med igen.',
+          text: 'Spelen finns kvar på den här mobilen och hos de andra, men ändringar skickas inte längre. Någon måste bjuda in dig för att du ska vara med igen.',
           ja: 'Sluta dela', fara: true,
         })) return;
         clearTimeout(synkTid);
         delning = null;
+        inbjudan = null;
         localStorage.removeItem(NYCKEL_DELNING);
+        localStorage.removeItem(NYCKEL_SYNKAD);
         visa();
       }, 'fara tyst'));
   }
 
-  function gamedsida(inkod) {
-    const kod = Delning.tolkaKod(inkod || '');
-    if (!kod) return ga('#/dela', true);
-    if (delning && delning.kod === kod) return ga('#/dela', true);
-    if (delning) {
-      return sida('Du delar redan med en familj', '#/dela',
-        el('p', {}, 'Sluta dela på den här mobilen först. Öppna sedan inbjudan igen.'));
-    }
-    const ruta = el('div', {}, el('p', { role: 'status' }, 'Kontrollerar inbjudan …'));
+  /* ---------- Bjud in en mobil ---------- */
 
-    function klart(nya, svar) {
-      let fore = null;
+  let inbjudan = null; // { siffror, lank, slut } så länge den gäller
+
+  function qrbild(text) {
+    const rutor = Qr.skapa(text);
+    const n = rutor.length + 8; // fyra rutor vit kant runt om
+    const ny = (tagg, egenskaper) => {
+      const e = document.createElementNS('http://www.w3.org/2000/svg', tagg);
+      Object.entries(egenskaper).forEach(([k, v]) => e.setAttribute(k, v));
+      return e;
+    };
+    const svg = ny('svg', { viewBox: `0 0 ${n} ${n}`, class: 'qr', role: 'img', 'aria-label': 'QR-kod för att gå med', 'shape-rendering': 'crispEdges' });
+    svg.append(ny('rect', { width: n, height: n, fill: '#fff' }), ny('path', {
+      fill: '#000', d: rutor.map((rad, r) => rad.map((v, k) => (v ? `M${k + 4} ${r + 4}h1v1h-1z` : '')).join('')).join(''),
+    }));
+    return svg;
+  }
+
+  function bjudinsida() {
+    if (!delning) return ga('#/dela', true);
+    const ruta = el('div', { class: 'inbjudan' });
+    const igen = (text, knapptext) => ruta.replaceChildren(el('p', { role: 'alert' }, text), knapp(knapptext, skapa, 'stor'));
+
+    async function skapa() {
+      inbjudan = null;
+      ruta.replaceChildren(el('p', { role: 'status' }, 'Skapar en kod …'));
+      synka(); // så att den nya mobilen får det senaste
       try {
-        if (data.spelare.length || data.spel.length) {
-          fore = JSON.stringify(data);
-          localStorage.setItem(NYCKEL_FORE, fore);
-        }
-        Lagring.kontrollera(nya.data);
-        const ny = { kod, rev: svar.rev, bas: nya.bas };
-        localStorage.setItem(NYCKEL_DELNING, JSON.stringify(ny));
-        localStorage.setItem(NYCKEL, JSON.stringify(nya.data));
-        delning = ny;
-        data = nya.data;
+        const svar = await anropa('marklunds_go_bjud_in', { p_kod: delning.kod });
+        inbjudan = { siffror: svar.siffror, lank: svar.lank, slut: Date.now() + svar.sekunder * 1000 };
       } catch (e) {
-        try { localStorage.removeItem(NYCKEL_DELNING); if (fore) localStorage.setItem(NYCKEL, fore); } catch (e2) { /* fullt */ }
-        return ruta.replaceChildren(el('p', {}, 'Det gick inte att gå med. Inget har ändrats på mobilen.'));
+        return igen(e.message === 'INGET_NAT'
+          ? 'Ingen kontakt just nu. Kontrollera att mobilen har nät och försök igen.' : FELTEXT[e.message], 'Försök igen');
       }
-      nyttSpel = null;
-      logg = null;
-      synkLage = { klar: null, fel: null };
-      ga('#/dela', true);
-      besked('Nu delar du med familjen.');
+      return document.contains(ruta) ? visaKoden() : undefined;
     }
 
-    (async () => {
-      let svar;
-      let familj;
-      try {
-        svar = await fragaDatabasen(kod, 0, []);
-        familj = Delning.taEmot(Lagring.tomData(), {}, svar.dokument, {});
-      } catch (e) {
-        return ruta.replaceChildren(el('p', { role: 'alert' }, e.message === 'INGET_NAT'
-          ? 'Ingen kontakt just nu. Kontrollera nätet och försök igen.' : FELTEXT[e.message] || 'Det gick inte att gå med.'),
-        knapp('Försök igen', () => visa(), 'stor'));
-      }
-      const tomt = !data.spelare.length && !data.spel.length;
-      const familjTom = !familj.data.spelare.length && !familj.data.spel.length;
-      const egna = () => klart({ data: Delning.laggTillEgna(data, familj.data), bas: familj.bas }, svar);
-      if (tomt) return klart(familj, svar);
-      if (familjTom) {
-        return ruta.replaceChildren(
-          el('p', {}, 'Familjen har inga spel än. Den här mobilen har ' + innehall(data) + ' som då delas med familjen.'),
-          knapp('Gå med och dela mina spel', egna, 'stor'));
-      }
+    function visaKoden() {
+      const min = inbjudan;
+      const adress = location.href.split(/[?#]/)[0] + '#/gamed/' + min.lank;
+      const siffror = min.siffror.slice(0, 3) + ' ' + min.siffror.slice(3);
+      const text = 'Gå med i Marklunds GO: ' + adress + '\n\nEller skriv koden ' + siffror
+        + ' i appen, under Dela med familjen och Gå med. Gäller i 10 minuter, för en mobil.';
+      const kvar = el('p', { class: 'svag' });
       ruta.replaceChildren(
-        el('p', {}, 'Familjen har ' + innehall(familj.data) + '. Den här mobilen har ' + innehall(data) + '.'),
-        knapp('Lägg till mina spel hos familjen', egna, 'stor'),
-        knapp('Använd bara familjens', async () => {
-          if (await fraga({
-            rubrik: 'Använda bara familjens?', text: 'Det som finns på den här mobilen byts ut mot familjens spel.', ja: 'Ja, byt ut', fara: true,
-          })) klart(familj, svar);
-        }),
-        el('p', { class: 'svag liten' }, 'Spelare med samma namn räknas som samma person.'));
-    })();
-    return sida('Gå med i familjen', '#/', ruta);
+        el('p', {}, 'På den nya mobilen: öppna appen, tryck på ', el('strong', {}, 'Dela med familjen'), ' och ',
+          el('strong', {}, 'Gå med'), '. Skriv sedan:'),
+        el('p', { class: 'sifferkod', 'aria-label': 'Koden är ' + [...min.siffror].join(' ') }, siffror),
+        kvar,
+        el('p', {}, 'Eller skanna med mobilens vanliga kamera:'),
+        qrbild(adress),
+        knapp('Skicka en länk', async () => {
+          if (navigator.share) {
+            try { await navigator.share({ title: 'Marklunds GO', text }); return; } catch (e) { if (e.name === 'AbortError') return; }
+          }
+          try { await navigator.clipboard.writeText(text); besked('Länken är kopierad. Klistra in den i ett meddelande.'); } catch (e) {
+            fraga({ rubrik: 'Kopiera länken', text, ja: 'Klar', nej: null });
+          }
+        }));
+
+      let fragar = 0;
+      const klocka = async () => {
+        if (!document.contains(ruta) || inbjudan !== min) return;
+        const sekunder = Math.ceil((min.slut - Date.now()) / 1000);
+        if (sekunder <= 0) { inbjudan = null; igen('Koden har gått ut.', 'Visa en ny kod'); return; }
+        const minuter = Math.ceil(sekunder / 60);
+        const ny = 'Gäller i ' + (minuter > 1 ? minuter + ' minuter' : 'mindre än en minut') + ' till, för en mobil.';
+        if (kvar.textContent !== ny) kvar.textContent = ny;
+        fragar += 1;
+        if (fragar % 3 === 0 && document.visibilityState === 'visible') {
+          const lage = await anropa('marklunds_go_inbjudan_lage', { p_kod: delning?.kod, p_lank: min.lank }).catch(() => null);
+          if (!document.contains(ruta) || inbjudan !== min) return;
+          if (lage === 'ANVAND') {
+            inbjudan = null;
+            ruta.replaceChildren(
+              el('p', { class: 'klart', role: 'status' }, 'Klart! En mobil till är med.'),
+              el('p', {}, 'Nu ser ni samma spelare och spel.'),
+              lank('Till startsidan', '#/', 'stor'), knapp('Bjud in en mobil till', skapa));
+            return;
+          }
+          if (lage === 'SPARRAD') { inbjudan = null; igen('Någon har skrivit fel kod för många gånger. Visa en ny kod.', 'Visa en ny kod'); return; }
+        }
+        setTimeout(klocka, 1000);
+      };
+      klocka();
+    }
+
+    setTimeout(() => (inbjudan && inbjudan.slut > Date.now() ? visaKoden() : skapa()), 0);
+    return sida('Bjud in en mobil', '#/dela', ruta);
+  }
+
+  /* ---------- Gå med ---------- */
+
+  const GAMEDFEL = {
+    FEL_INBJUDAN: 'Koden stämmer inte. Kontrollera siffrorna och försök igen.',
+    UTGANGEN: 'Koden har gått ut. Be om en ny.',
+    ANVAND: 'Koden är redan använd av en annan mobil. Be om en ny.',
+    FOR_MANGA: 'För många felaktiga försök. Be om en ny kod.',
+    INGET_NAT: 'Ingen kontakt just nu. Kontrollera att mobilen har nät och försök igen.',
+  };
+  const gamedfel = (e) => GAMEDFEL[e.message] || FELTEXT[e.message] || 'Det gick inte att gå med. Försök igen om en stund.';
+
+  /** Mobilens eget slumpade namn. Tappar den nätet mitt i kan samma kod användas igen. */
+  function mobilnamn() {
+    let id = localStorage.getItem(NYCKEL_MOBIL);
+    if (!id) {
+      id = [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem(NYCKEL_MOBIL, id);
+    }
+    return id;
+  }
+
+  /** Byter inbjudan mot familjekoden och hämtar familjens spel. */
+  async function losIn(inbjudan) {
+    const svar = await anropa('marklunds_go_ga_med', { p_inbjudan: inbjudan, p_mobil: mobilnamn() });
+    if (svar.fel) throw new Error(svar.fel);
+    const allt = await fragaDatabasen(svar.kod, 0, []);
+    return { kod: svar.kod, rev: allt.rev, ...Delning.taEmot(Lagring.tomData(), {}, allt.dokument, {}) };
+  }
+
+  function gaMedKlart(familj) {
+    let fore = null;
+    try {
+      const nya = Delning.laggTillEgna(data, familj.data);
+      if (data.spelare.length || data.spel.length) {
+        fore = JSON.stringify(data);
+        localStorage.setItem(NYCKEL_FORE, fore);
+      }
+      Lagring.kontrollera(nya);
+      const ny = { kod: familj.kod, rev: familj.rev, bas: familj.bas };
+      localStorage.setItem(NYCKEL_DELNING, JSON.stringify(ny));
+      localStorage.setItem(NYCKEL, JSON.stringify(nya));
+      delning = ny;
+      data = nya;
+    } catch (e) {
+      try { localStorage.removeItem(NYCKEL_DELNING); if (fore) localStorage.setItem(NYCKEL, fore); } catch (e2) { /* fullt */ }
+      return false;
+    }
+    nyttSpel = null;
+    logg = null;
+    synkLage = { klar: null, fel: null };
+    synka();
+    ga('#/medklart', true);
+    return true;
+  }
+
+  function medklartsida() {
+    if (!delning) return ga('#/dela', true);
+    return sida('Klart!', null,
+      el('p', { class: 'klart' }, 'Nu ser ni samma spelare och spel.'),
+      el('p', {}, 'Du behöver inte göra något mer. Allt uppdateras av sig självt när mobilen har nät.'),
+      lank('Till startsidan', '#/', 'stor'));
+  }
+
+  function gamedsida(inkod) {
+    if (delning) {
+      return sida('Den här mobilen är redan med', '#/dela',
+        el('p', {}, 'Du behöver inte göra något. Inbjudan är inte använd, så en annan mobil kan ta den.'),
+        lank('Till startsidan', '#/', 'stor'));
+    }
+    const ruta = el('div', {});
+    let upptagen = false;
+
+    async function forsok(inbjudan, visaFel) {
+      if (upptagen) return;
+      upptagen = true;
+      try {
+        const familj = await losIn(inbjudan);
+        if (document.contains(ruta)) fraganOmEgna(familj);
+      } catch (e) { visaFel(gamedfel(e), e.message); } finally { upptagen = false; }
+    }
+
+    function fraganOmEgna(familj) {
+      const gaMed = () => {
+        if (!gaMedKlart(familj)) ruta.replaceChildren(el('p', { role: 'alert' }, 'Det gick inte att spara på mobilen. Inget har ändrats. Stäng appen, öppna den och försök igen.'));
+      };
+      if (!data.spelare.length && !data.spel.length) return gaMed();
+      const familjTom = !familj.data.spelare.length && !familj.data.spel.length;
+      return ruta.replaceChildren(
+        el('h2', { tabindex: '-1' }, 'Koden stämmer. Så här blir det:'),
+        el('ul', { class: 'punkter' },
+          el('li', {}, 'Den här mobilen har ' + innehall(data) + '. ' + (familjTom ? 'Det delas nu med familjen.' : 'Familjen har ' + innehall(familj.data) + '.')),
+          familjTom ? null : el('li', {}, 'Allt läggs ihop, så att alla ser allt.'),
+          el('li', {}, el('strong', {}, 'Inget försvinner.')),
+          familjTom ? null : el('li', {}, 'Spelare med samma namn blir samma person.')),
+        knapp(familjTom ? 'Gå med' : 'Gå med och lägg ihop', gaMed, 'stor'), lank('Avbryt', '#/dela'));
+    }
+
+    function sifferruta() {
+      const fel = el('p', { class: 'fel', role: 'alert' });
+      const falt = el('input', {
+        id: 'sifferkod', class: 'sifferfalt', inputmode: 'numeric', autocomplete: 'one-time-code', placeholder: '000 000', enterkeyhint: 'go',
+        oninput: () => {
+          const s = falt.value.replace(/\D/g, '').slice(0, 6);
+          falt.value = s.length > 3 ? s.slice(0, 3) + ' ' + s.slice(3) : s;
+          if (s.length === 6) skicka(); else fel.textContent = '';
+        },
+      });
+      const skicka = () => {
+        const s = falt.value.replace(/\D/g, '');
+        if (s.length !== 6) { fel.textContent = 'Koden har 6 siffror. Skriv alla.'; return; }
+        fel.textContent = 'Kontrollerar koden …';
+        falt.readOnly = true;
+        forsok(s, (text, sort) => {
+          fel.textContent = text;
+          falt.readOnly = false;
+          if (sort in GAMEDFEL && sort !== 'INGET_NAT') falt.value = '';
+          falt.focus();
+        });
+      };
+      ruta.replaceChildren(el('form', { onsubmit: (e) => { e.preventDefault(); skicka(); } },
+        el('label', { for: 'sifferkod' }, 'Skriv de 6 siffrorna'), falt, fel,
+        el('button', { class: 'knapp stor', type: 'submit' }, 'Gå med')),
+      el('p', { class: 'svag' }, 'Siffrorna står på mobilen som redan är med, under Dela med familjen och Bjud in en mobil.'));
+      setTimeout(() => falt.focus(), 0);
+    }
+
+    function lankruta() {
+      const fel = el('p', { class: 'fel', role: 'alert' });
+      const ja = knapp('Gå med', () => {
+        fel.textContent = 'Ansluter …';
+        forsok(inkod.toLowerCase(), (text, sort) => {
+          fel.textContent = sort === 'FEL_INBJUDAN' ? 'Inbjudan gäller inte längre. Be om en ny.' : text;
+        });
+      }, 'stor');
+      // Safari på iPhone: appen på hemskärmen har ett eget minne och märker inte att man går med här.
+      const iSafari = navigator.standalone === false;
+      ruta.replaceChildren(...(iSafari ? [
+        el('h2', {}, 'Har du appen på hemskärmen?'),
+        el('p', {}, 'Gå med där i stället. Öppna appen från hemskärmen, tryck på ', el('strong', {}, 'Dela med familjen'), ' och ',
+          el('strong', {}, 'Gå med'), '. Skriv sedan de 6 siffrorna. De står på den andra mobilen eller i meddelandet du fick.'),
+        el('h2', {}, 'Använder du appen här i webbläsaren?'),
+      ] : [el('p', {}, 'Du är inbjuden till familjens spel. Tryck på knappen, så ser ni samma spelare och spel.')]), ja, fel,
+      lank('Jag vill skriva siffror i stället', '#/gamed'));
+    }
+
+    if (Delning.arLank(inkod)) lankruta(); else sifferruta();
+    return sida('Gå med', '#/dela', ruta);
   }
 
   window.addEventListener('online', () => synka());
@@ -1234,7 +1409,7 @@
     '': startsida, spelare: (id) => (id ? spelarandring(id) : spelarsida()), nytt: nyttspelsida,
     spel: spelsida, skriv: skrivsida, ratta: rattasida, slut: slutsida,
     historik: (id) => (id ? historikspel(id) : historiksida()), datum: datumsida, kopia: kopiasida,
-    dela: delasida, gamed: gamedsida, maraton: maratonsida, logga: loggsida, loggskriv: loggskrivsida,
+    dela: delasida, bjudin: bjudinsida, gamed: gamedsida, medklart: medklartsida, maraton: maratonsida, logga: loggsida, loggskriv: loggskrivsida,
     ova: ovasida, bord: bordsida,
   };
 

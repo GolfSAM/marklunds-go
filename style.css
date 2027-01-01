@@ -279,3 +279,15 @@ body.bordlage { overflow: hidden; overscroll-behavior: none; }
 .bord.slut .verktyg { display: none; }
 @media (max-height: 640px) { .goknapp { min-height: 56px; } }
 @media (prefers-reduced-motion: reduce) { .bord .bricka.ny { animation: none; outline: 3px solid var(--knapp); } }
+
+/* Bjud in och gå med */
+.sifferkod { margin: 4px 0; font-size: 3.2rem; line-height: 1.15; font-weight: 750; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; white-space: nowrap; }
+.sifferkod + .svag { text-align: center; }
+.qr { display: block; width: min(100%, 260px); margin: 0 auto 18px; border-radius: 14px; }
+.sifferfalt { min-height: 76px; margin: 6px 0 10px; font-size: 2.4rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: 0.06em; }
+.sifferfalt::placeholder { color: var(--text-svag); opacity: 0.35; }
+.fel { min-height: 1.45em; font-weight: 650; }
+.klart { font-size: 1.35rem; font-weight: 700; }
+.punkter { margin: 0 0 18px; padding-left: 22px; }
+.punkter li { margin-bottom: 8px; }
+#synklage.liten { margin: 8px 4px; }

@@ -146,13 +146,10 @@
     return { ...familj, spelare, spel };
   }
 
-  /** Plockar ut koden ur en inbjudningslänk eller en inklistrad kod. */
-  function tolkaKod(inmatat) {
-    const m = String(inmatat).trim().match(/(?:^|\/)([a-f0-9]{32})\/?$/i);
-    return m ? m[1].toLowerCase() : null;
-  }
+  /** Ser det ut som det långa i en inbjudningslänk? Familjekoden har samma form. */
+  const arLank = (x) => /^[a-f0-9]{32}$/i.test(String(x));
 
-  const api = { ADRESS, NYCKEL, VERSION, dokument, andringar, taEmot, laggTillEgna, tolkaKod };
+  const api = { ADRESS, NYCKEL, VERSION, dokument, andringar, taEmot, laggTillEgna, arLank };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else rot.Delning = api;
 })(typeof self !== 'undefined' ? self : this);

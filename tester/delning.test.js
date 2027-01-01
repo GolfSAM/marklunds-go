@@ -152,9 +152,7 @@ test('egna spel läggs till, och samma namn blir samma person', () => {
   assert.deepEqual(ut.spel[1].spelare, ['a', 'x2']);
 });
 
-test('koden hittas både i en länk och ensam', () => {
-  const kod = '0123456789abcdef0123456789abcdef';
-  assert.equal(D.tolkaKod(kod), kod);
-  assert.equal(D.tolkaKod(' https://exempel.se/app/#/gamed/' + kod + ' '), kod);
-  assert.equal(D.tolkaKod('hej'), null);
+test('det långa i länken känns igen, men inte siffror eller annat', () => {
+  assert.equal(D.arLank('0123456789abcdef0123456789abcdef'), true);
+  ['123456', '', undefined, 'hej', '0123456789abcdef0123456789abcdef0'].forEach((x) => assert.equal(D.arLank(x), false));
 });
